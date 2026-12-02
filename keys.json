@@ -1,0 +1,40 @@
+{
+  "global": {
+    "alt-q": "mod.open:quick-actions"
+  },
+  "layout:maki-1-config": {
+    "ctrl-z": "maki-file-explorer.undo"
+  },
+  "mod:maki-file-editor": {
+    "ctrl-s": "maki-file-editor.save",
+    "ctrl-w": "maki-file-editor.close",
+    "ctrl-f": "maki-file-editor.find",
+    "ctrl-h": "maki-file-editor.replace",
+    "ctrl-alt-f": "maki-file-editor.replace",
+    "ctrl-g": "maki-file-editor.find-next",
+    "ctrl-shift-g": "maki-file-editor.find-prev",
+    "escape": "maki-file-editor.escape",
+    "ctrl-shift-v": "maki-file-editor.preview",
+    "ctrl-b": "maki-file-editor.bold",
+    "ctrl-i": "maki-file-editor.italic",
+    "ctrl-e": "maki-file-editor.code",
+    "ctrl-k": "maki-file-editor.link",
+    "ctrl-shift-x": "maki-file-editor.strike",
+    "ctrl-shift-8": "maki-file-editor.bullets",
+    "ctrl-shift-7": "maki-file-editor.numbers",
+    "ctrl-shift-9": "maki-file-editor.tasks",
+    "ctrl-/": "maki-file-editor.comment",
+    "alt-up": "maki-file-editor.line-up",
+    "alt-down": "maki-file-editor.line-down",
+    "ctrl-shift-d": "maki-file-editor.duplicate",
+    "ctrl-d": "maki-file-editor.next-same",
+    "alt-f3": "maki-file-editor.next-change",
+    "alt-shift-f3": "maki-file-editor.prev-change"
+  },
+  "mod:maki-file-editor > Input": {
+    "ctrl-f": "maki-file-editor.find",
+    "ctrl-h": "maki-file-editor.replace",
+    "ctrl-w": "maki-file-editor.close",
+    "ctrl-shift-v": "maki-file-editor.preview"
+  }
+}

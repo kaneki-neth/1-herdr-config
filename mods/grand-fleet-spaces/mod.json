@@ -1,0 +1,28 @@
+{
+  "place": "none",
+  "title": "Grand Fleet Spaces",
+  "cloned_from": {
+    "name": "spaces",
+    "version": "0.1.16"
+  },
+  "palette": [
+    {
+      "title": "New Folder (Grand Fleet)",
+      "command": "grand-fleet-spaces.new-folder",
+      "group": "Spaces",
+      "words": "folder group"
+    },
+    {
+      "title": "Fold All Folders (Grand Fleet)",
+      "command": "grand-fleet-spaces.fold-all",
+      "group": "Spaces",
+      "words": "collapse folders"
+    },
+    {
+      "title": "Unfold All Folders (Grand Fleet)",
+      "command": "grand-fleet-spaces.unfold-all",
+      "group": "Spaces",
+      "words": "expand folders"
+    }
+  ]
+}
