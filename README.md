@@ -13,7 +13,7 @@ Personal Herdr layout configuration (`maki-1-config`) combining:
 After pushing this repo to GitHub, open an agent on your other computer and give it this command:
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/kennethJL/1-herdr-config
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/kaneki-neth/1-herdr-config
 ```
 
 *(Replace `kennethJL` with your GitHub username if you push it under a different account.)*
