@@ -1,8 +1,8 @@
-# Maki 1 Config
+# maki-1p
 
 A Windows-ready Herdr layout combining folder-grouped Grand Fleet spaces (with animated One Piece ships and crewmembers for both agents and open terminals), enlarged animated agent characters, a Material-icon file explorer and inline multi-tab editor, a 4-section collapsible, drag-resizable, drag-reorderable Git panel with side-by-side diff viewer, and a Quick Actions status-bar launcher.
 
-![Maki 1 Config](preview.png)
+![maki-1p](preview.png)
 
 ## What you see
 
@@ -34,7 +34,7 @@ A Windows-ready Herdr layout combining folder-grouped Grand Fleet spaces (with a
 
 ## Built from
 
-- **Layout:** `layouts/maki-1-config.json` (root `link_handlers: ["maki-editor-links"]`).
+- **Layout:** `layouts/maki-1p.json` (root `link_handlers: ["maki-editor-links"]`).
 - **Mods:**
   - `mods/grand-fleet-spaces/` (combines `spaces-sidebar` folders/stacks with `one-piece` ships & crew)
   - `mods/one-piece/` (Agents sidebar, crew assignment, artwork, Flag & Crew Lookup dialogs)
@@ -44,7 +44,7 @@ A Windows-ready Herdr layout combining folder-grouped Grand Fleet spaces (with a
   - `mods/maki-git-panel/`
   - `mods/maki-git-diff/`
   - `mods/quick-actions/`
-- **Keys:** `keys.json` (`global.alt-q`, `layout:maki-1-config.ctrl-z`, `mod:maki-file-editor`, `mod:maki-file-editor > Input`).
+- **Keys:** `keys.json` (`global.alt-q`, `layout:maki-1p.ctrl-z`, `mod:maki-file-editor`, `mod:maki-file-editor > Input`).
 - **Programs used:** `git`, `powershell.exe` / `pwsh` (Windows child-process detection, external apps, script execution), `hc` (machine list, terminal inspection, background Quick Actions), `herdr-app` (creating spaces/tabs), plus optional `ddev`, `docker`, `gh`, `claude`/`codex`, Python 3.
 
 ## Watch out
@@ -56,5 +56,5 @@ A Windows-ready Herdr layout combining folder-grouped Grand Fleet spaces (with a
 ## Done when
 
 - `herdr-app check` passes on all 8 mods (`grand-fleet-spaces`, `one-piece`, `maki-file-explorer`, `maki-file-editor`, `maki-editor-links`, `maki-git-panel`, `maki-git-diff`, `quick-actions`).
-- `herdr-app do layout.switch --name maki-1-config` activates the layout with `herdr-app status` reporting `"errors": []`.
+- `herdr-app do layout.switch --name maki-1p` activates the layout with `herdr-app status` reporting `"errors": []`.
 - Spaces show foldable folders with Grand Fleet ships/crew; Agents show enlarged animated characters; Git Panel sections resize via their dividers and reorder by dragging headers; `Alt+Q` opens Quick Actions.

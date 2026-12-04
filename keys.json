@@ -2,7 +2,7 @@
   "global": {
     "alt-q": "mod.open:quick-actions"
   },
-  "layout:maki-1-config": {
+  "layout:maki-1p": {
     "ctrl-z": "maki-file-explorer.undo"
   },
   "mod:maki-file-editor": {
