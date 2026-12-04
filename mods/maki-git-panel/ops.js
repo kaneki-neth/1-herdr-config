@@ -19,6 +19,7 @@
 //   { op: "stash-apply", ref }   { op: "stash-pop", ref }   { op: "stash-drop", ref }
 //   { op: "stage", paths }  { op: "unstage", paths }     paths under root; none: everything
 //   { op: "discard", path }                      the file's changes, staged ones too, kept as a stash
+//   { op: "discard-all", paths? }                all (or listed) changes, kept as a stash
 //   { op: "commit", message, all }               all: stage everything first
 //   { op: "copy", text }   { op: "url", url }   { op: "edit", path }   { op: "show", sha }
 //   { op: "failure", run }                        opens the failed run's read-only inspector
@@ -175,7 +176,16 @@ export async function perform(r) {
       case "tag": return done(await write(["tag", "--", r.name, r.at]), "The tag could not be made");
       case "tag-delete": return done(await write(["tag", "-d", "--", r.name]), "The tag could not be deleted");
       case "tag-push": return done(await net(["push", r.remote, `refs/tags/${r.name}:refs/tags/${r.name}`]), "The push failed");
-      case "stash": return done(await exec("git", ["stash", "push", ...(r.untracked === false ? [] : ["--include-untracked"]), ...(r.message ? ["-m", r.message] : [])], { ...at, timeout: LONG }), "Nothing could be stashed");
+      case "stash": {
+        const args = ["stash", "push"];
+        if (r.scope === "staged") args.push("--staged");
+        else {
+          if (r.scope === "unstaged") args.push("--keep-index");
+          if (r.untracked !== false) args.push("--include-untracked");
+        }
+        if (r.message) args.push("-m", r.message);
+        return done(await exec("git", args, { ...at, timeout: LONG }), "Nothing could be stashed");
+      }
       case "stash-apply": return done(await write(["stash", "apply", r.ref]), "The stash could not be applied");
       case "stash-pop": return done(await write(["stash", "pop", r.ref]), "The stash could not be applied");
       case "stash-drop": return done(await write(["stash", "drop", r.ref]), "The stash could not be dropped");
@@ -189,6 +199,12 @@ export async function perform(r) {
         // again over the staged part without a conflict.
         const result = await write(["stash", "push", "--include-untracked", "-m", `Discarded: ${r.path}`, "--", r.path]);
         return done(result, "It could not be discarded", "Kept as a stash");
+      }
+      case "discard-all": {
+        const args = ["stash", "push", "--include-untracked", "-m", "Discarded all changes"];
+        if (r.paths?.length) args.push("--", ...r.paths);
+        const result = await write(args);
+        return done(result, "The changes could not be discarded", "Kept as a stash");
       }
       case "commit": {
         if (r.all) {

@@ -236,7 +236,7 @@ export default class OnePieceAgents extends Agents {
       this.menuFocus.focus();
       return;
     }
-    if (props()?.view) return;
+    if (props()?.view || props()?.sortMenu) return;
     super.init(p, cx);
     // Every shown copy of the mod receives key commands, so only the Agents list acts on them.
     cx.spawn(async () => { for (;;) if (await nextCommand() === 'attention') this.attend(); });
@@ -460,6 +460,7 @@ export default class OnePieceAgents extends Agents {
   }
 
   render(cx) {
+    if (props()?.sortMenu) return super.render(cx);
     if (this.lookup) return this.lookup.render(cx);
     // Tab and pane copies only read the appearance, so they skip the crew bookkeeping below.
     if (this.portraitView) return this.portraitView.render(cx);

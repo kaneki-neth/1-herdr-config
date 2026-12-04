@@ -1173,9 +1173,11 @@ export default class GitPanel extends View {
   }
 
   // One file of a list in the detail: its mark, its name, its folder, and how much changed.
-  // `o.act` is a button shown while the pointer is on the row.
+  // `o.acts` (or `o.act`) are buttons shown while the pointer is on the row.
   file(t, id, f, o) {
     const hot = this.hot === id, dir = parent(f.path);
+    const acts = o.acts ?? (o.act ? [o.act] : []);
+    const showActs = hot && acts.length > 0;
     return h_flex().id(id).h(25).flex_none().px(8).gap(7).items_center().rounded(6).cursor_pointer().hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => { o.click(); cx.notify(); })
       .on_mouse_down("right", () => o.menu?.())
@@ -1183,9 +1185,9 @@ export default class GitPanel extends View {
       .child(div().w(10).flex_none().text_size(11).text_color(markColor(t, f.mark)).child(f.mark))
       .child(div().flex_none().max_w(190).truncate().child(base(f.path)))
       .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(dir))
-      .when(hot && Boolean(o.act), (e) => e.child(this.button(t, `${id}-act`, o.act.icon, o.act.tip, o.act.run)))
-      .when(!(hot && o.act) && f.add > 0, (e) => e.child(div().flex_none().text_size(11).text_color(t.ansi2).child(`+${f.add}`)))
-      .when(!(hot && o.act) && f.del > 0, (e) => e.child(div().flex_none().text_size(11).text_color(t.ansi1).child(`−${f.del}`)));
+      .when(showActs, (e) => e.children(acts.map((a, idx) => this.button(t, `${id}-${a.id ?? idx}`, a.icon, a.tip, a.run))))
+      .when(!showActs && f.add > 0, (e) => e.child(div().flex_none().text_size(11).text_color(t.ansi2).child(`+${f.add}`)))
+      .when(!showActs && f.del > 0, (e) => e.child(div().flex_none().text_size(11).text_color(t.ansi1).child(`−${f.del}`)));
   }
 
   heading(t, label, after) {
@@ -1209,18 +1211,25 @@ export default class GitPanel extends View {
     const list = (group, files) => files.slice(0, FILES).map((f, i) => this.file(t, `git-w-${group}-${i}`, { ...f, ...(this.stats[group][f.path] ?? {}) }, {
       click: () => this.show(f.path, group),
       menu: () => this.menu({ kind: "file", path: f.path, mark: f.mark, staged: group === "staged", work: true, both: st.staged.some((x) => x.path === f.path) && st.unstaged.some((x) => x.path === f.path) }),
-      act: f.mark === "!" ? null : group === "staged"
-        ? { icon: CHROME("minus"), tip: "Unstage", run: (cx) => this.ask({ op: "unstage", paths: [f.path], expect: here }, cx) }
-        : { icon: CHROME("plus"), tip: "Stage", run: (cx) => this.ask({ op: "stage", paths: [f.path], expect: here }, cx) },
+      acts: f.mark === "!" ? [] : group === "staged"
+        ? [{ id: "unstage", icon: CHROME("minus"), tip: "Unstage", run: (cx) => this.ask({ op: "unstage", paths: [f.path], expect: here }, cx) }]
+        : [
+            { id: "discard", icon: ICON("discard"), tip: f.mark === "U" ? "Remove…" : "Discard changes…", run: () => this.promptDiscard(f) },
+            { id: "stage", icon: CHROME("plus"), tip: "Stage", run: (cx) => this.ask({ op: "stage", paths: [f.path], expect: here }, cx) },
+          ],
     }));
     const more = (files) => (files.length > FILES ? [div().px(8).h(22).text_size(11).text_color(t.dim).child(`and ${files.length - FILES} more`)] : []);
     if (st.staged.length) {
-      rows.push(this.heading(t, `Staged · ${st.staged.length}`, [this.button(t, "git-unstage-all", CHROME("minus"), "Unstage all", (cx) => this.ask({ op: "unstage", expect: here }, cx))]));
+      rows.push(this.heading(t, `Staged · ${st.staged.length}`, [
+        this.button(t, "git-stash-all-staged", ICON("stash"), "Stash staged…", () => this.promptStash("staged")),
+        this.button(t, "git-unstage-all", CHROME("minus"), "Unstage all", (cx) => this.ask({ op: "unstage", expect: here }, cx)),
+      ]));
       rows.push(...list("staged", st.staged), ...more(st.staged));
     }
     if (st.unstaged.length) {
       rows.push(this.heading(t, `${st.staged.length ? "Not staged" : "Changes"} · ${st.unstaged.length}`, [
-        this.button(t, "git-stash-all", ICON("stash"), "Stash all…", () => this.promptStash()),
+        this.button(t, "git-discard-all", ICON("discard"), "Discard all changes…", () => this.promptDiscardAll(), { off: !st.unstaged.some((f) => f.mark !== "!") }),
+        this.button(t, "git-stash-all", ICON("stash"), "Stash unstaged…", () => this.promptStash("unstaged")),
         this.button(t, "git-stage-all", CHROME("plus"), "Stage all", (cx) => this.ask({ op: "stage", expect: here }, cx)),
       ]));
       rows.push(...list("unstaged", st.unstaged), ...more(st.unstaged));
@@ -1315,10 +1324,53 @@ export default class GitPanel extends View {
     });
   }
 
-  promptStash() {
+  promptStash(scope = null) {
     if (!this.root) return;
-    openOverlay({ mod: MOD, kind: "dialog", width: 440, height: 236, props: {
-      naming: { root: this.root, on: this.on, what: "stash", expect: { branch: this.status.branch } },
+    openOverlay({ mod: MOD, kind: "dialog", width: 440, height: scope === "staged" ? 214 : 236, props: {
+      naming: { root: this.root, on: this.on, what: "stash", ...(scope ? { scope } : {}), expect: { branch: this.status.branch } },
+    } });
+  }
+
+  promptDiscard(f) {
+    if (!this.root || !f) return;
+    const name = base(f.path);
+    const both = this.status.staged.some((x) => x.path === f.path) && this.status.unstaged.some((x) => x.path === f.path);
+    openOverlay({ mod: MOD, kind: "dialog", width: 440, height: 188, props: {
+      confirm: {
+        title: f.mark === "U" ? `Remove “${name}”?` : `Discard the changes to “${name}”?`,
+        detail: both
+          ? "It also has staged changes: those go too, and the file is as the last commit has it. All of it is kept as a stash, to bring back from the Stashes list."
+          : "They are kept as a stash, so they can be brought back from the Stashes list.",
+        button: f.mark === "U" ? "Remove" : "Discard",
+        request: { root: this.root, on: this.on, op: "discard", path: f.path, expect: { branch: this.status.branch } },
+      },
+    } });
+  }
+
+  promptDiscardAll() {
+    if (!this.root) return;
+    const st = this.status;
+    const targets = st.unstaged.filter((f) => f.mark !== "!");
+    if (!targets.length) return;
+    const n = targets.length;
+    const hasStaged = st.staged.length > 0;
+    const stagedSet = new Set(st.staged.map((x) => x.path));
+    const both = targets.some((f) => stagedSet.has(f.path));
+    openOverlay({ mod: MOD, kind: "dialog", width: 440, height: 188, props: {
+      confirm: {
+        title: `Discard all ${n} change${n === 1 ? "" : "s"}?`,
+        detail: both
+          ? "Some of these files also have staged changes: those go too, and each file is as the last commit has it. All of it is kept as a stash, to bring back from the Stashes list."
+          : "All changes are kept as a stash, so they can be brought back from the Stashes list.",
+        button: "Discard All",
+        request: {
+          root: this.root,
+          on: this.on,
+          op: "discard-all",
+          paths: hasStaged ? targets.map((f) => f.path) : null,
+          expect: { branch: st.branch },
+        },
+      },
     } });
   }
 
@@ -1388,9 +1440,12 @@ export default class GitPanel extends View {
     const rows = files.slice(0, FILES).map((f, i) => this.file(t, `git-sec-${group}-${i}`, { ...f, ...(this.stats[group][f.path] ?? {}) }, {
       click: () => this.showWork(f.path, group),
       menu: () => this.menu({ kind: "file", path: f.path, mark: f.mark, staged: group === "staged", work: true, both: st.staged.some((x) => x.path === f.path) && st.unstaged.some((x) => x.path === f.path) }),
-      act: f.mark === "!" ? null : group === "staged"
-        ? { icon: CHROME("minus"), tip: "Unstage", run: (cx) => this.ask({ op: "unstage", paths: [f.path], expect: here }, cx) }
-        : { icon: CHROME("plus"), tip: "Stage", run: (cx) => this.ask({ op: "stage", paths: [f.path], expect: here }, cx) },
+      acts: f.mark === "!" ? [] : group === "staged"
+        ? [{ id: "unstage", icon: CHROME("minus"), tip: "Unstage", run: (cx) => this.ask({ op: "unstage", paths: [f.path], expect: here }, cx) }]
+        : [
+            { id: "discard", icon: ICON("discard"), tip: f.mark === "U" ? "Remove…" : "Discard changes…", run: () => this.promptDiscard(f) },
+            { id: "stage", icon: CHROME("plus"), tip: "Stage", run: (cx) => this.ask({ op: "stage", paths: [f.path], expect: here }, cx) },
+          ],
     }));
     if (files.length > FILES) rows.push(div().px(8).h(22).text_size(11).text_color(t.dim).child(`and ${files.length - FILES} more`));
     if (!files.length) rows.push(div().px(10).py(8).text_size(11.5).text_color(t.dim).child(group === "staged" ? "No staged changes" : "No unstaged changes"));
@@ -1543,14 +1598,18 @@ export default class GitPanel extends View {
       staged: {
         label: "Staged",
         count: st.staged.length,
-        actions: st.staged.length ? [this.button(t, "git-unstage-all", CHROME("minus"), "Unstage all", (cx) => this.ask({ op: "unstage", expect: here }, cx))] : [],
+        actions: st.staged.length ? [
+          this.button(t, "git-stash-all-staged", ICON("stash"), "Stash staged…", () => this.promptStash("staged")),
+          this.button(t, "git-unstage-all", CHROME("minus"), "Unstage all", (cx) => this.ask({ op: "unstage", expect: here }, cx)),
+        ] : [],
         body: () => this.workFilesBody(t, "staged"),
       },
       changes: {
         label: "Changes",
         count: st.unstaged.length,
         actions: st.unstaged.length ? [
-          this.button(t, "git-stash-all", ICON("stash"), "Stash all…", () => this.promptStash()),
+          this.button(t, "git-discard-all", ICON("discard"), "Discard all changes…", () => this.promptDiscardAll(), { off: !st.unstaged.some((f) => f.mark !== "!") }),
+          this.button(t, "git-stash-all", ICON("stash"), "Stash unstaged…", () => this.promptStash("unstaged")),
           this.button(t, "git-stage-all", CHROME("plus"), "Stage all", (cx) => this.ask({ op: "stage", expect: here }, cx)),
         ] : [],
         body: () => this.workFilesBody(t, "unstaged"),

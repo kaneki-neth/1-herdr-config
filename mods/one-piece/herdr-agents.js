@@ -63,6 +63,7 @@ const kidStatus = (k, listed) => {
 const SORTS = [
   { id: "priority", label: "Priority", icon: "clock" },
   { id: "grouped", label: "Grouped by space", icon: "layers" },
+  { id: "manual", label: "Manual", icon: "sidebar" },
 ];
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
 const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", 1: "Idle" };
@@ -95,7 +96,50 @@ export default class Agents extends View {
     if (!Array.isArray(this.pendingPins)) this.pendingPins = [];
     if (!this.pendingPins.length) localStorage.removeItem("pins");
     this.migratingPins = new Set();
+    try { this.order = JSON.parse(localStorage.getItem("agentOrder") ?? "[]"); } catch { this.order = []; }
+    if (!Array.isArray(this.order)) this.order = [];
+    this.drag = null;
+    this.skipClick = false;
     cx.timer.every(30000, (cx) => cx.notify());
+  }
+
+  orderPos(addr) {
+    const i = this.order.indexOf(addr);
+    return i === -1 ? Infinity : i;
+  }
+
+  reorder(from, to, all) {
+    const visible = this.lastVisibleOrder ?? [];
+    const next = [...visible];
+    const fromIdx = next.indexOf(from), toIdx = next.indexOf(to);
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+    next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, from);
+    const live = new Set(all.map((t) => t.address));
+    const extra = this.order.filter((addr) => live.has(addr) && !next.includes(addr));
+    this.order = [...next, ...extra];
+    localStorage.setItem("agentOrder", JSON.stringify(this.order));
+  }
+
+  dragMove(m, cx) {
+    const d = this.drag;
+    if (!d) return;
+    if (m.pressed_button !== "left") { this.drag = null; cx.notify(); return; }
+    if (!d.started && Math.abs(m.position.y - d.y) > 5) {
+      d.started = true;
+      cx.notify();
+    }
+  }
+
+  dragDrop(all, cx) {
+    const d = this.drag;
+    if (!d) return;
+    this.drag = null;
+    if (d.started) {
+      this.skipClick = true;
+      if (d.over && d.over !== d.address) this.reorder(d.address, d.over, all);
+    }
+    cx.notify();
   }
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
@@ -241,19 +285,46 @@ export default class Agents extends View {
     const tabCounts = new Map();
     for (const a of list) tabCounts.set(a.tab, (tabCounts.get(a.tab) ?? 0) + 1);
     const byPriority = sort.id === "priority";
+    const byManual = sort.id === "manual";
     // A helper's done is its own row's news: it doesn't pull a working parent out of Working.
     const kidRank = (k) => { const s = kidStatus(k, this.listed); return RANK[s === "done" ? "idle" : s] ?? 0; };
     const urgency = new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(all, a.address).map((s) => kidRank(s.t)))]));
     const rankOf = (a) => urgency.get(a.address);
-    if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
+    const byOrder = (x, y) => this.orderPos(x.address) - this.orderPos(y.address);
     const pinned = list.filter((a) => a.pinned);
     const rest = list.filter((a) => !a.pinned);
-    list = [...pinned, ...rest];
-    setAgentOrder(list.map((a) => a.address));
+    if (byPriority) {
+      pinned.sort((x, y) => byOrder(x, y) || rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
+      rest.sort((x, y) => rankOf(y) - rankOf(x) || byOrder(x, y) || this.since(y) - this.since(x) || y.seq - x.seq);
+    } else if (byManual) {
+      pinned.sort(byOrder);
+      rest.sort(byOrder);
+    } else {
+      pinned.sort(byOrder);
+    }
 
-    const withKids = (a, i) => {
+    // Groups in list order: spaces (grouped), priority sections, or manual.
+    const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
+    if (byManual) {
+      if (rest.length) groups.push({ id: "manual", label: "Agents", status: null, noHeader: !pinned.length, members: rest });
+    } else {
+      for (const a of rest) {
+        const r = rankOf(a) || RANK.idle;
+        const id = byPriority ? `sec-${r}` : `sp-${a.space}`;
+        if (groups.at(-1)?.id === id) groups.at(-1).members.push(a);
+        else groups.push({ id, label: byPriority ? SECTION[r] : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : null, members: [a] });
+      }
+      if (!byPriority) {
+        for (const g of groups) if (g.id !== "pinned") g.members.sort(byOrder);
+      }
+    }
+    list = groups.flatMap((g) => g.members);
+    this.lastVisibleOrder = list.map((a) => a.address);
+    setAgentOrder(this.lastVisibleOrder);
+
+    const withKids = (groupId) => (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
-      const r = row(a, i, subs);
+      const r = row(a, i, subs, groupId);
       if (this.folded.has(a.address)) return [r];
       return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority))];
     };
@@ -275,6 +346,7 @@ export default class Agents extends View {
         .text_color(open ? t.dim : (t[top] ?? t.dim))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => {
           cx.stop_propagation();
           open ? this.folded.add(a.address) : this.folded.delete(a.address);
@@ -303,14 +375,19 @@ export default class Agents extends View {
       if (detail.get(a.address) == null && seen[`${a.space_name}\u0000`] > 1) detail.set(a.address, label(a));
     }
 
-    const row = (a, i, subs = []) => {
+    const row = (a, i, subs = [], groupId = "all") => {
       const pic = this.icon(a, 16, t.foreground);
       const more = detail.get(a.address);
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
+      const dragging = Boolean(this.drag?.started && this.drag.address === a.address);
+      const dropHere = Boolean(this.drag?.started && this.drag.over === a.address && this.drag.address !== a.address);
+      const fromIndex = this.drag?.started ? this.lastVisibleOrder.indexOf(this.drag.address) : -1;
+      const rowIndex = this.drag?.started ? this.lastVisibleOrder.indexOf(a.address) : -1;
       if (collapsed) {
         return h_flex()
           .id(`ag-${a.address}`)
+          .relative()
           .h(26)
           .mx(6)
           .px(2)
@@ -319,8 +396,27 @@ export default class Agents extends View {
           .items_center()
           .gap(4)
           .when(a.focused, (el) => el.bg(t.selected))
+          .when(dragging, (el) => el.opacity(0.45))
+          .when(dropHere, (el) => el.child(
+            div().absolute().left(0).right(0).h(2).bg(t.accent)
+              .when(fromIndex < rowIndex, (line) => line.bottom(0))
+              .when(fromIndex > rowIndex, (line) => line.top(0)),
+          ))
           .hover((s) => s.bg(t.hover))
-          .on_click(() => run("pane.focus", { pane: a.pane }))
+          .on_mouse_down("left", (e, cx) => {
+            this.drag = { address: a.address, groupId, y: e.position.y, started: false, over: a.address };
+            cx.notify();
+          })
+          .on_hover((on, cx) => {
+            if (on && this.drag?.started) {
+              const valid = this.drag.groupId === groupId ? a.address : null;
+              if (this.drag.over !== valid) { this.drag.over = valid; cx.notify(); }
+            }
+          })
+          .on_click(() => {
+            if (this.skipClick) { this.skipClick = false; return; }
+            run("pane.focus", { pane: a.pane });
+          })
           .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1)))
           .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
       }
@@ -336,6 +432,7 @@ export default class Agents extends View {
         .cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .tooltip(isPinned ? "Unpin" : "Pin to the top")
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => {
           cx.stop_propagation();
           run("terminal.pin", { terminal: a.address, pinned: !isPinned });
@@ -345,11 +442,12 @@ export default class Agents extends View {
         })
         .child(svg(`mods/workspace-chrome/${isPinned ? "pin-off" : "pin"}.svg`).size(13));
       // Under a space header the space goes without saying; an automatic tab number says nothing.
-      // Without a space header above (priority, pinned) the row names its space.
-      const full = byPriority || isPinned;
+      // Without a space header above (priority, pinned, manual) the row names its space.
+      const full = byPriority || byManual || isPinned;
       const name = full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
       return h_flex()
         .id(`ag-${a.address}`)
+        .relative()
         .px(8)
         .h(96)
         .flex_none()
@@ -357,39 +455,49 @@ export default class Agents extends View {
         .items_center()
         .gap(9)
         .when(a.focused, (el) => el.bg(t.selected))
+        .when(dragging, (el) => el.opacity(0.45))
+        .when(dropHere, (el) => el.child(
+          div().absolute().left(4).right(4).h(2).bg(t.accent)
+            .when(fromIndex < rowIndex, (line) => line.bottom(0))
+            .when(fromIndex > rowIndex, (line) => line.top(0)),
+        ))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
-        .on_hover((on, cx) => {
-          if (on) this.hovered = a.address;
-          else if (this.hovered === a.address) this.hovered = null;
+        .on_mouse_down("left", (e, cx) => {
+          this.drag = { address: a.address, groupId, y: e.position.y, started: false, over: a.address };
           cx.notify();
         })
-        .on_click(() => run("pane.focus", { pane: a.pane }))
+        .on_hover((on, cx) => {
+          if (on) {
+            this.hovered = a.address;
+            if (this.drag?.started) {
+              const valid = this.drag.groupId === groupId ? a.address : null;
+              if (this.drag.over !== valid) this.drag.over = valid;
+            }
+          } else if (this.hovered === a.address) this.hovered = null;
+          cx.notify();
+        })
+        .on_click(() => {
+          if (this.skipClick) { this.skipClick = false; return; }
+          run("pane.focus", { pane: a.pane });
+        })
         .when(Boolean(pic), el => el.child(div().id(`agent-fold-${a.address}`)
-          .when(subs.length > 0, el => el.on_click((_e, cx) => {
-            cx.stop_propagation();
-            this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
-            cx.notify();
-          })).child(pic)))
+          .when(subs.length > 0, el => el
+            .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
+              cx.notify();
+            })).child(pic)))
         .child(h_flex().flex_1().min_w(0).gap(5).items_center()
           .child(div().min_w(0).max_w(full && more ? 120 : 200).truncate().text_color(idle ? t.muted : t.foreground).child(name))
           .when(full && Boolean(more), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`\u00b7 ${more}`))))
         .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
-        .when(this.hovered === a.address, el => el.child(pin))
-        .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
+        .when(this.hovered === a.address && !this.drag?.started, el => el.child(pin))
+        .when((this.hovered !== a.address || Boolean(this.drag?.started)) && Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
         .when(this.showsStatus(a), el => el.child(this.status(t, a, byPriority && !isPinned)));
     };
-
-    // Groups in list order: spaces (grouped) or priority sections. Agents of a
-    // space are next to each other in agents(), so neighbours make a group.
-    const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
-    for (const a of rest) {
-      const r = rankOf(a) || RANK.idle;
-      const id = byPriority ? `sec-${r}` : `sp-${a.space}`;
-      if (groups.at(-1)?.id === id) groups.at(-1).members.push(a);
-      else groups.push({ id, label: byPriority ? SECTION[r] : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : null, members: [a] });
-    }
 
     // A group's header; it folds the group. Folded, it says how many and the most urgent state.
     const header = (g) => {
@@ -419,8 +527,11 @@ export default class Agents extends View {
           .child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim)));
     };
     const rows = collapsed
-      ? list.flatMap(withKids)
-      : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
+      ? list.flatMap(withKids("collapsed"))
+      : groups.flatMap((g) => [
+          ...(g.noHeader ? [] : [header(g)]),
+          ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids(g.id))),
+        ]);
 
     return v_flex()
       .size_full()
@@ -429,6 +540,9 @@ export default class Agents extends View {
       .border_t(1)
       .border_color(t.border)
       .text_size(13)
+      .when(Boolean(this.drag), (el) => el
+        .on_window_mouse_move((m, cx) => this.dragMove(m, cx))
+        .on_window_mouse_up("left", (_m, cx) => this.dragDrop(all, cx)))
       .when(!collapsed, (el) =>
         el.child(
           h_flex()
@@ -446,7 +560,7 @@ export default class Agents extends View {
                 .text_size(11)
                 .text_color(t.dim)
                 .hover((s) => s.text_color(t.foreground))
-                .on_click(() => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))
+                .on_click(() => openOverlay({ mod: "one-piece", kind: "popup", width: 200, height: 170, props: { sortMenu: true } }))
                 .tooltip(`Sort agents: ${sort.label}`)
                 .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
             ),

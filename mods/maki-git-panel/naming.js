@@ -32,7 +32,13 @@ export default class Naming {
     const p = props(), n = p.naming ?? {};
     const name = this.text.trim();
     if (n.what === "stash") {
-      ops.request({ op: "stash", root: n.root, on: n.on, untracked: this.includeUntracked, ...(name ? { message: name } : {}), ...(n.expect ? { expect: n.expect } : {}) });
+      ops.request({
+        op: "stash", root: n.root, on: n.on,
+        ...(n.scope ? { scope: n.scope } : {}),
+        ...(n.scope !== "staged" ? { untracked: this.includeUntracked } : {}),
+        ...(name ? { message: name } : {}),
+        ...(n.expect ? { expect: n.expect } : {}),
+      });
       closeOverlay(p.overlay);
       return;
     }
@@ -48,7 +54,10 @@ export default class Naming {
     const p = props() ?? {}, n = p.naming ?? {};
     const at = String(n.at ?? "").slice(0, 7);
     const isStash = n.what === "stash";
-    const title = isStash ? "Stash changes" : n.what === "tag" ? `New tag at ${at}` : n.go ? "New branch" : `New branch at ${at}`;
+    const showUntracked = isStash && n.scope !== "staged";
+    const title = isStash
+      ? (n.scope === "staged" ? "Stash staged changes" : n.scope === "unstaged" ? "Stash unstaged changes" : "Stash changes")
+      : n.what === "tag" ? `New tag at ${at}` : n.go ? "New branch" : `New branch at ${at}`;
     const error = isStash ? null : nameError(this.text.trim());
     const ok = error === null;
     const button = (id, text, primary, action) => h_flex().id(id).h(32).px(14).items_center().rounded(8)
@@ -63,13 +72,13 @@ export default class Naming {
         .child(div().flex_none().text_size(11).text_color(t.dim).child("Esc")))
       .child(div().pt(16).pb(7).text_size(11.5).text_color(t.dim).child(isStash ? "Stash name" : n.what === "branch" && n.go ? "Name (it is switched to)" : "Name"))
       .child(Input.new(this.input).h(36).px(10).rounded(9).border_1().border_color(error ? t.blocked : this.inputFocused ? t.accent : t.input).bg(t.background).text_size(12.8).text_color(t.foreground))
-      .when(isStash, (el) => el.child(h_flex().id("nm-untracked").pt(12).gap(8).items_center().cursor_pointer()
+      .when(showUntracked, (el) => el.child(h_flex().id("nm-untracked").pt(12).gap(8).items_center().cursor_pointer()
         .on_click((_e, cx) => { this.includeUntracked = !this.includeUntracked; cx.notify(); })
         .child(h_flex().size(16).flex_none().items_center().justify_center().rounded(4).border_1()
           .border_color(this.includeUntracked ? t.solid : t.input)
           .when(this.includeUntracked, (b) => b.bg(t.solid).child(svg(CHECK).size(11).text_color(t.solid_foreground))))
         .child(div().text_size(12.5).text_color(t.foreground).child("Include untracked files"))))
-      .when(!isStash, (el) => el.child(div().h(18).pt(5).text_size(11).text_color(t.blocked).child(error ?? "")))
+      .when(!showUntracked, (el) => el.child(div().h(18).pt(5).text_size(11).text_color(t.blocked).child(error ?? "")))
       .child(h_flex().pt(14).gap(8).justify_end()
         .child(button("nm-cancel", "Cancel", false, () => closeOverlay(p.overlay)))
         .child(button("nm-save", isStash ? "Stash" : "Create", true, () => this.submit())));

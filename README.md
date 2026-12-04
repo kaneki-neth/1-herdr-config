@@ -1,9 +1,9 @@
 # 1-herdr-config (`maki-1-config`)
 
 Personal Herdr layout configuration (`maki-1-config`) combining:
-- **Grand Fleet Spaces + Folders** (`grand-fleet-spaces` + `one-piece`): foldable project folders, Docker/DDEV controls, enlarged animated One Piece ships (`88 px`) and crewmembers (`54 px` in Spaces, `92 px` in Agents) for both AI agents and open terminals (with live Windows busy-process detection).
+- **Grand Fleet Spaces + Folders** (`grand-fleet-spaces` + `one-piece`): foldable project folders, Docker/DDEV controls, enlarged animated One Piece ships (`88 px`) and crewmembers (`54 px` in Spaces, `92 px` in Agents) for both AI agents and open terminals (with live Windows busy-process detection), plus drag-to-reorder Agents (within groups or in `Manual` sort mode).
 - **Maki Files & Editor** (`maki-file-explorer`, `maki-file-editor`, `maki-editor-links`): Material icons, inline multi-tab editor, terminal Ctrl-click link handler.
-- **Maki Git Panel & Diff** (`maki-git-panel`, `maki-git-diff`): 4 collapsible, drag-resizable, drag-reorderable sections (`Staged`, `Changes`, `Stash`, `Commits`) and side-by-side diff viewer.
+- **Maki Git Panel & Diff** (`maki-git-panel`, `maki-git-diff`): 4 collapsible, drag-resizable, drag-reorderable sections (`Staged`, `Changes`, `Stash`, `Commits`), scoped Staged/Changes stash buttons, and side-by-side diff viewer.
 - **Quick Actions** (`quick-actions`): `Alt+Q` launcher and status-bar button.
 
 ![Maki 1 Config](preview.png)

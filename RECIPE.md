@@ -9,7 +9,7 @@ A Windows-ready Herdr layout combining folder-grouped Grand Fleet spaces (with a
 - **Left sidebar (`268 px`, `chrome` background):**
   - `workspace-chrome` brand header (`46 px`).
   - **Spaces (`grand-fleet-spaces`):** Spaces grouped into foldable folders with an `88 px` animated ship and `54 px` crew portraits on each active fleet row (`118 px` tall), plus git status tails and Docker/DDEV stack buttons.
-  - **Agents (`one-piece`, `region: "agents"`):** Enlarged `92 px` animated character sprites (`96 px` rows) showing live agent poses (`working`, `idle`, `done`, `blocked`, `error`) and a **Crew** appearance button.
+  - **Agents (`one-piece`, `region: "agents"`):** Enlarged `92 px` animated character sprites (`96 px` rows) showing live agent poses (`working`, `idle`, `done`, `blocked`, `error`), drag-to-reorder rows (persisted in `localStorage` as `agentOrder`, with `Priority`, `Grouped by space`, and `Manual` sort modes), and a **Crew** appearance button.
   - `workspace-chrome` footer (`69 px`).
 - **Center workspace:** `tabs` bar (`42 px`) over the active tab's terminal/mod panes (`10 px` radius, `30 px` `pane` header, `lone: true`), plus a `28 px` bottom status row holding `workspace-status` and the `34 px` `quick-actions` status launcher.
 - **Right panel (`368 px`, toggled from the tab bar):** A stack switching between:
@@ -27,6 +27,7 @@ A Windows-ready Herdr layout combining folder-grouped Grand Fleet spaces (with a
   - Single-click opens a temporary editor tab; double-click pins it; Ctrl-click file paths in terminals opens them in `maki-file-editor`; `Ctrl+Z` undoes the last move/rename.
 - **Git Panel & Diff (`maki-git-panel` + `maki-git-diff`):**
   - Click a section header to fold/unfold; drag a section header vertically (`> 5 px`) to reorder sections (persisted in `localStorage` as `secOrder`); drag the `7 px` divider between two expanded sections to resize (double-click resets).
+  - Scoped stash buttons: **Staged** stashes only staged changes (`git stash push --staged`); **Changes** stashes unstaged/untracked changes while keeping staged changes (`git stash push --keep-index`).
   - Clicking changed files, commits, or stashes opens `maki-git-diff` beside the terminal.
 - **Quick Actions (`quick-actions`):**
   - Open with **Alt+Q**, the command palette, or the bottom-right status icon to create and run project scripts in new tabs or background jobs.
