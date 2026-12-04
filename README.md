@@ -6,7 +6,6 @@ Personal Herdr layout configuration (`maki-1-config`) combining:
 - **Maki Git Panel & Diff** (`maki-git-panel`, `maki-git-diff`): 4 collapsible, drag-resizable, drag-reorderable sections (`Staged`, `Changes`, `Stash`, `Commits`), scoped Staged/Changes stash buttons, and side-by-side diff viewer.
 - **Quick Actions** (`quick-actions`): `Alt+Q` launcher and status-bar button.
 
-![Maki 1 Config](preview.png)
 
 ## Install on another computer (via AI agent)
 
